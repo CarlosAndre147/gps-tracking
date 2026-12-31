@@ -14,7 +14,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import { TooltipProvider } from "@/components/ui/tooltip";
 import { isApiError, unwrapData } from "@/lib/api-result";
 import { api } from "@/lib/api";
 import { fetchCompaniesOptions, linkUserToCompany, unlinkUserFromCompany } from "@/lib/backend-fetch";

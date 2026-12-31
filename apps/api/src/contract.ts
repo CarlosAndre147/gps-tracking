@@ -209,6 +209,7 @@ export function buildContractApp() {
             body: t.Object({
               name: t.String(),
               email: t.String(),
+              cpf: t.String(),
               phone: t.String(),
             }),
           },

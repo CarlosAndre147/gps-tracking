@@ -25,10 +25,6 @@ function statusLabel(active: boolean): string {
   return active ? "Ativo" : "Inativo";
 }
 
-function trackingLabel(active: boolean): string {
-  return active ? "Ativo" : "Inativo";
-}
-
 function formatLastAccess(lastSeenAt: string | null | undefined): string {
   if (!lastSeenAt) return "Nunca acessou";
   return new Date(lastSeenAt).toLocaleString("pt-BR");

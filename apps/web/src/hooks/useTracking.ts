@@ -74,8 +74,8 @@ export function useTracking() {
 
   const wsRef = useRef<WebSocket | null>(null);
 
-  const periodicTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const wsReconnectTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const periodicTimerRef = useRef<number | null>(null);
+  const wsReconnectTimerRef = useRef<number | null>(null);
   const wsReconnectAttemptsRef = useRef(0);
   const shouldKeepWsRef = useRef(false);
 
