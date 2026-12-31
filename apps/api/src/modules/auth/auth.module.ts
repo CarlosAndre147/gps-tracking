@@ -232,7 +232,7 @@ export const authModule = new Elysia({ name: "auth-module" })
                 }
                 if (row.usedAt) {
                   await revokeAllUserRefreshTokens(tx, row.userId);
-                  throw new UnauthorizedError("Refresh token replay detected");
+                  return { replayError: "Refresh token replay detected" };
                 }
 
                 const consumed = await tx
@@ -250,7 +250,7 @@ export const authModule = new Elysia({ name: "auth-module" })
 
                 if (consumed.length !== 1) {
                   await revokeAllUserRefreshTokens(tx, row.userId);
-                  throw new UnauthorizedError("Refresh token already used");
+                  return { replayError: "Refresh token already used" };
                 }
 
                 const [u] = await tx.select().from(users).where(eq(users.id, row.userId)).limit(1);
@@ -275,6 +275,11 @@ export const authModule = new Elysia({ name: "auth-module" })
               },
               { isolationLevel: "serializable" },
             );
+
+            /* Thrown after the commit: inside the transaction it would roll the revocation back. */
+            if ("replayError" in rotation) {
+              throw new UnauthorizedError(rotation.replayError);
+            }
 
             const accessToken = await accessJwt.sign({
               sub: rotation.userId,
