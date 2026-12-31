@@ -28,7 +28,9 @@ A position takes this path from the phone to the browser:
 4. It publishes the position on a Redis channel for each company the user belongs to.
 5. The API also subscribes to those channels and forwards each message to the admins connected to `/ws/tracking`. An admin who has just connected first receives a snapshot of the last known positions.
 
-Access tokens last 15 minutes and refresh tokens last seven days. Each refresh token can be used only once. Five failed logins from the same IP block that address for 15 minutes.
+Access tokens last 15 minutes and refresh tokens last seven days. Each refresh token can be used only once. If one is used a second time, the API revokes all of that user's refresh tokens, so every device has to sign in again once its access token expires. Five failed logins from the same IP block that address for 15 minutes.
+
+The registration route needs no login and only creates regular users. Company admins are created by the system admin. Login, registration and token refresh accept 100 requests per minute from each IP. The routes that need a login accept 300 per minute from each user, positions included, except the session status check, which has no limit. The WebSocket has no request limit either.
 
 ## Running it
 
