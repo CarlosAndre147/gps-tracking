@@ -1,5 +1,4 @@
 /** @type {import('tailwindcss').Config} */
-/** Paleta alinhada à identidade corporativa tipo [Vérttice GR](https://www.vertticegr.com.br/) — âmbar/dourado, roxo profundo, neutros quentes. */
 export default {
   darkMode: ["class"],
   content: ["./index.html", "./src/**/*.{js,ts,jsx,tsx}"],
