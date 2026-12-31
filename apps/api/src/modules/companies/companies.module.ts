@@ -10,6 +10,7 @@ import bcrypt from "bcryptjs";
 import { userIdsWithActiveTracking } from "@/lib/tracking/tracking-session-batch";
 import { accessJwtPlugin } from "@/plugins/access-jwt.plugin";
 import { authMacroPlugin } from "@/macros/auth.macro";
+import { authenticatedUserRateLimitPlugin } from "@/plugins/rate-limit.plugin";
 import type { Role } from "@/lib/auth/role";
 import { isPgUniqueViolation } from "@/lib/core/pg-errors";
 import { attachUserBody, createCompanyBody, listQuery, membersListQuery, updateCompanyBody } from "./companies.schemas";
@@ -29,6 +30,7 @@ const adminOnly = { auth: true as const, roles: ["SYSTEM_ADMIN"] as Role[] };
 export const companiesModule = new Elysia({ name: "companies-module" })
   .use(accessJwtPlugin())
   .use(authMacroPlugin())
+  .use(authenticatedUserRateLimitPlugin())
   .get(
     "/companies",
             async ({ query }) => {

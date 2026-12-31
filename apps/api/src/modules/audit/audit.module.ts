@@ -3,12 +3,14 @@ import { ok } from "@/lib/core/response";
 import { parsePagination } from "@/lib/domain/pagination";
 import { accessJwtPlugin } from "@/plugins/access-jwt.plugin";
 import { authMacroPlugin } from "@/macros/auth.macro";
+import { authenticatedUserRateLimitPlugin } from "@/plugins/rate-limit.plugin";
 import { listAuditLogsQuery, systemAdminOnly } from "./model";
 import { listAuditLogs } from "./service";
 
 export const auditModule = new Elysia({ name: "audit-module" })
   .use(accessJwtPlugin())
   .use(authMacroPlugin())
+  .use(authenticatedUserRateLimitPlugin())
   .get(
     "/audit-logs",
       async ({ query }) => {

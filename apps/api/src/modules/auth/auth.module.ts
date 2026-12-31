@@ -17,6 +17,7 @@ import {
 } from "@/lib/auth";
 import { accessJwtPlugin } from "@/plugins/access-jwt.plugin";
 import { authMacroPlugin } from "@/macros/auth.macro";
+import { authenticatedUserRateLimitPlugin, publicIpRateLimitPlugin } from "@/plugins/rate-limit.plugin";
 import { BCRYPT_ROUNDS, EMAIL_RE, loginBody, logoutBody, refreshBody, registerBody } from "./model";
 import { createAuthAuditLogSafe, sanitizeAuthUser } from "./service";
 
@@ -25,6 +26,7 @@ export const authModule = new Elysia({ name: "auth-module" })
   .use(authMacroPlugin())
   .group("/auth", (r) =>
     r
+      .use(publicIpRateLimitPlugin())
       .post(
         "/register",
         async ({ body, set, accessJwt }) => {
@@ -299,7 +301,11 @@ export const authModule = new Elysia({ name: "auth-module" })
           }
         },
         { body: refreshBody },
-      )
+      ),
+  )
+  .use(authenticatedUserRateLimitPlugin())
+  .group("/auth", (r) =>
+    r
       .post(
         "/logout",
         async ({ body, request, authUser, set }) => {

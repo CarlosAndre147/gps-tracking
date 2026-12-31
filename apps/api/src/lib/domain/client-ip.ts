@@ -36,15 +36,17 @@ function normalizeCandidate(value: string): string | null {
 
 /**
  * Resolve best-effort client IP across direct requests, reverse proxies and CDNs.
+ * `socketAddress` is used when no proxy header identifies the client.
  * In development, fallback is explicit localhost (`127.0.0.1`) to avoid `unknown` keys.
  */
-export function getClientIp(request: Request): string {
+export function getClientIp(request: Request, socketAddress?: string): string {
   const candidates = [
     request.headers.get("cf-connecting-ip"), // Cloudflare
     request.headers.get("true-client-ip"), // Akamai / proxies
     request.headers.get("x-forwarded-for"), // Nginx / LB chain
     request.headers.get("x-real-ip"), // Nginx
     request.headers.get("x-client-ip"),
+    socketAddress,
   ];
 
   for (const raw of candidates) {
