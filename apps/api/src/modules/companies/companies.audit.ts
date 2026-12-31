@@ -15,6 +15,7 @@ export async function logCompanyEvent(
   actorUserId: string,
   company: { id: string; name: string; cnpj: string },
   request: AuditRequest,
+  socketAddress: string | undefined,
 ) {
   await createAuditLog({
     userId: actorUserId,
@@ -22,7 +23,7 @@ export async function logCompanyEvent(
     target: company.id,
     targetType: "Company",
     metadata: companyMeta(company),
-    ip: getClientIp(request),
+    ip: getClientIp(request, socketAddress),
     userAgent: request.headers.get("user-agent") ?? undefined,
   });
 }

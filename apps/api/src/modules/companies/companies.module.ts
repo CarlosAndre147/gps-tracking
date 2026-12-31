@@ -115,7 +115,7 @@ export const companiesModule = new Elysia({ name: "companies-module" })
           )
           .post(
             "/companies",
-            async ({ body, set, authUser, request }) => {
+            async ({ body, set, authUser, request, server }) => {
               const cnpj = normalizeAndValidateCompanyCnpj(String(body.cnpj));
               if (!cnpj) {
                 set.status = 400;
@@ -140,7 +140,7 @@ export const companiesModule = new Elysia({ name: "companies-module" })
                 if (!company) {
                   throw new Error("Company insert failed");
                 }
-                await logCompanyEvent("COMPANY_CREATED", authUser.id, company, request);
+                await logCompanyEvent("COMPANY_CREATED", authUser.id, company, request, server?.requestIP(request)?.address);
                 set.status = 201;
                 return ok(mapCompanyItem(company));
               } catch (err: unknown) {
@@ -207,7 +207,7 @@ export const companiesModule = new Elysia({ name: "companies-module" })
               )
               .put(
                 "",
-                async ({ params, body, set, authUser, request }) => {
+                async ({ params, body, set, authUser, request, server }) => {
                   const [existing] = await db
                     .select({ id: companies.id })
                     .from(companies)
@@ -235,7 +235,7 @@ export const companiesModule = new Elysia({ name: "companies-module" })
                     set.status = 404;
                     return fail("NOT_FOUND", "Company not found");
                   }
-                  await logCompanyEvent("COMPANY_UPDATED", authUser.id, company, request);
+                  await logCompanyEvent("COMPANY_UPDATED", authUser.id, company, request, server?.requestIP(request)?.address);
                   return ok(mapCompanyItem(company));
                 },
                 {
@@ -246,7 +246,7 @@ export const companiesModule = new Elysia({ name: "companies-module" })
               )
               .delete(
                 "",
-                async ({ params, set, authUser, request }) => {
+                async ({ params, set, authUser, request, server }) => {
                   const [company] = await db.select().from(companies).where(eq(companies.id, params.id)).limit(1);
                   if (!company) {
                     set.status = 404;
@@ -263,14 +263,14 @@ export const companiesModule = new Elysia({ name: "companies-module" })
                     return fail("CONFLICT", "Cannot deactivate company while active users are linked");
                   }
                   await deactivateCompanyAndRevokeAffectedUsers(params.id);
-                  await logCompanyEvent("COMPANY_DEACTIVATED", authUser.id, company, request);
+                  await logCompanyEvent("COMPANY_DEACTIVATED", authUser.id, company, request, server?.requestIP(request)?.address);
                   return ok({ id: company.id, isActive: false });
                 },
                 { params: t.Object({ id: t.String() }), ...adminOnly },
               )
               .patch(
                 "/activate",
-                async ({ params, set, authUser, request }) => {
+                async ({ params, set, authUser, request, server }) => {
                   const [company] = await db.select().from(companies).where(eq(companies.id, params.id)).limit(1);
                   if (!company) {
                     set.status = 404;
@@ -285,7 +285,7 @@ export const companiesModule = new Elysia({ name: "companies-module" })
                     set.status = 404;
                     return fail("NOT_FOUND", "Company not found");
                   }
-                  await logCompanyEvent("COMPANY_ACTIVATED", authUser.id, updated, request);
+                  await logCompanyEvent("COMPANY_ACTIVATED", authUser.id, updated, request, server?.requestIP(request)?.address);
                   return ok({ id: updated.id, isActive: true });
                 },
                 { params: t.Object({ id: t.String() }), ...adminOnly },
@@ -373,7 +373,7 @@ export const companiesModule = new Elysia({ name: "companies-module" })
               )
               .post(
                 "/users",
-                async ({ params, body, set, authUser, request }) => {
+                async ({ params, body, set, authUser, request, server }) => {
                   const [company] = await db
                     .select()
                     .from(companies)
@@ -415,7 +415,7 @@ export const companiesModule = new Elysia({ name: "companies-module" })
                         userName: user.name,
                         userEmail: user.email,
                       },
-                      ip: getClientIp(request),
+                      ip: getClientIp(request, server?.requestIP(request)?.address),
                       userAgent: request.headers.get("user-agent") ?? undefined,
                     });
                     set.status = 201;
@@ -467,7 +467,7 @@ export const companiesModule = new Elysia({ name: "companies-module" })
                         targetLabel: created.name,
                         targetSubtitle: created.email,
                       },
-                      ip: getClientIp(request),
+                      ip: getClientIp(request, server?.requestIP(request)?.address),
                       userAgent: request.headers.get("user-agent") ?? undefined,
                     });
 
@@ -489,7 +489,7 @@ export const companiesModule = new Elysia({ name: "companies-module" })
               )
               .delete(
                 "/users/:userId",
-                async ({ params, set, authUser, request }) => {
+                async ({ params, set, authUser, request, server }) => {
                   const [company] = await db
                     .select({ id: companies.id, name: companies.name, cnpj: companies.cnpj })
                     .from(companies)
@@ -525,7 +525,7 @@ export const companiesModule = new Elysia({ name: "companies-module" })
                       targetSubtitle: company.cnpj,
                       userId: params.userId,
                     },
-                    ip: getClientIp(request),
+                    ip: getClientIp(request, server?.requestIP(request)?.address),
                     userAgent: request.headers.get("user-agent") ?? undefined,
                   });
                   return ok({ removed: true });

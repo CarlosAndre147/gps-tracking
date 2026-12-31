@@ -32,6 +32,8 @@ Access tokens last 15 minutes and refresh tokens last seven days. Each refresh t
 
 The registration route needs no login and only creates regular users. Company admins are created by the system admin. Login, registration and token refresh accept 100 requests per minute from each IP. The routes that need a login accept 300 per minute from each user, positions included, except the session status check, which has no limit. The WebSocket has no request limit either.
 
+The login block and the limits by IP use the address of the connection and ignore headers such as `X-Forwarded-For`, because any client can write them. Behind a proxy or CDN everyone would then count as a single address, so set `TRUST_PROXY=true` there, as long as the API can only be reached through it and it replaces or removes the headers listed in `.env.example`.
+
 ## Running it
 
 Copy the environment files first. The values in them are enough to run everything on your own machine, but change the secrets and passwords before using it anywhere else.
