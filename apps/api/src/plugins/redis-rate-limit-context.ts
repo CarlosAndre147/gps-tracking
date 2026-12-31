@@ -1,11 +1,25 @@
 import type { Context, Options } from "elysia-rate-limit";
 import { redis } from "@/lib/core/redis";
-import { logger } from "@/lib/core/logger";
 
-type StoredItem = {
-  count: number;
-  nextReset: number;
-};
+/*
+ * Each script runs as one step in Redis, so simultaneous requests cannot overwrite each other.
+ * The expiry is set with the first request and later ones keep it, which gives a fixed window.
+ */
+const INCREMENT_SCRIPT = `
+local count = redis.call("INCR", KEYS[1])
+local ttl = redis.call("PTTL", KEYS[1])
+if ttl < 0 then
+  ttl = tonumber(ARGV[1])
+  redis.call("PEXPIRE", KEYS[1], ttl)
+end
+return { count, ttl }
+`;
+
+const DECREMENT_SCRIPT = `
+if tonumber(redis.call("GET", KEYS[1]) or "0") > 0 then
+  redis.call("DECR", KEYS[1])
+end
+`;
 
 /**
  * Redis-backed store for `elysia-rate-limit` (same semantics as DefaultContext).
@@ -22,66 +36,23 @@ export class RedisRateLimitContext implements Context {
     this.durationMs = options.duration;
   }
 
+  /** Not `erl:<namespace>:`, where older versions stored JSON that `INCR` cannot read. */
   private key(clientKey: string): string {
-    return `erl:${this.namespace}:${clientKey}`;
+    return `erl:count:${this.namespace}:${clientKey}`;
   }
 
   async increment(clientKey: string): Promise<{ count: number; nextReset: Date }> {
-    const k = this.key(clientKey);
-    const now = Date.now();
-
-    for (let attempt = 0; attempt < 8; attempt++) {
-      const raw = await redis.get(k);
-      if (!raw) {
-        const item: StoredItem = { count: 1, nextReset: now + this.durationMs };
-        const setOk = await redis.set(k, JSON.stringify(item), "PX", this.durationMs, "NX");
-        if (setOk === "OK") {
-          return { count: 1, nextReset: new Date(item.nextReset) };
-        }
-        continue;
-      }
-
-      let parsed: StoredItem;
-      try {
-        parsed = JSON.parse(raw) as StoredItem;
-      } catch {
-        await redis.del(k);
-        continue;
-      }
-
-      if (parsed.nextReset < now) {
-        const item: StoredItem = { count: 1, nextReset: now + this.durationMs };
-        const ttl = Math.max(1, item.nextReset - now);
-        await redis.set(k, JSON.stringify(item), "PX", ttl);
-        return { count: 1, nextReset: new Date(item.nextReset) };
-      }
-
-      parsed.count += 1;
-      const ttl = Math.max(1, parsed.nextReset - now);
-      await redis.set(k, JSON.stringify(parsed), "PX", ttl);
-      return { count: parsed.count, nextReset: new Date(parsed.nextReset) };
-    }
-
-    logger.error({ clientKey }, "redis rate limit increment failed after retries");
-    return { count: 1, nextReset: new Date(now + this.durationMs) };
+    const [count, ttl] = (await redis.eval(
+      INCREMENT_SCRIPT,
+      1,
+      this.key(clientKey),
+      this.durationMs,
+    )) as [number, number];
+    return { count, nextReset: new Date(Date.now() + ttl) };
   }
 
   async decrement(clientKey: string): Promise<void> {
-    const k = this.key(clientKey);
-    const raw = await redis.get(k);
-    if (!raw) return;
-    try {
-      const parsed = JSON.parse(raw) as StoredItem;
-      parsed.count = Math.max(0, parsed.count - 1);
-      const ttl = await redis.pttl(k);
-      if (ttl > 0) {
-        await redis.set(k, JSON.stringify(parsed), "PX", ttl);
-      } else {
-        await redis.del(k);
-      }
-    } catch {
-      await redis.del(k);
-    }
+    await redis.eval(DECREMENT_SCRIPT, 1, this.key(clientKey));
   }
 
   async reset(clientKey?: string): Promise<void> {
@@ -89,7 +60,7 @@ export class RedisRateLimitContext implements Context {
       await redis.del(this.key(clientKey));
       return;
     }
-    const pattern = `erl:${this.namespace}:*`;
+    const pattern = `erl:count:${this.namespace}:*`;
     let cursor = "0";
     do {
       const [next, keys] = await redis.scan(cursor, "MATCH", pattern, "COUNT", "100");
