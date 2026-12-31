@@ -48,6 +48,7 @@ services:
       JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in .env}
       REFRESH_SECRET: ${REFRESH_SECRET:?set REFRESH_SECRET in .env}
       ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-http://localhost:5173}
+      TRUST_PROXY: ${TRUST_PROXY:-false}
       LOG_LEVEL: ${LOG_LEVEL:-info}
       SCALAR_USER: ${SCALAR_USER:-dev}
       SCALAR_PASSWORD: ${SCALAR_PASSWORD:-change_me}

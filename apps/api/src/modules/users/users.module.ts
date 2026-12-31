@@ -343,7 +343,7 @@ export const usersModule = new Elysia({ name: "users-module" })
           )
           .post(
             "/",
-            async ({ body, set, authUser, request }) => {
+            async ({ body, set, authUser, request, server }) => {
               const email = normalizeAndValidateEmail(String(body.email));
               if (!email) {
                 set.status = 400;
@@ -404,7 +404,7 @@ export const usersModule = new Elysia({ name: "users-module" })
                 if (!user) {
                   throw new Error("User insert failed");
                 }
-                await logUserCreated(authUser.id, user, request, {
+                await logUserCreated(authUser.id, user, request, server?.requestIP(request)?.address, {
                   ...(body.company ? { via: "users_admin_flow", companyMode: body.company.mode } : {}),
                 });
                 set.status = 201;
@@ -427,7 +427,7 @@ export const usersModule = new Elysia({ name: "users-module" })
           )
           .put(
             "/:id",
-            async ({ params, body, set, authUser, request }) => {
+            async ({ params, body, set, authUser, request, server }) => {
               const existing = await userExists(params.id);
               if (!existing) {
                 set.status = 404;
@@ -454,7 +454,7 @@ export const usersModule = new Elysia({ name: "users-module" })
                   set.status = 404;
                   return fail("NOT_FOUND", "User not found");
                 }
-                await logUserUpdated(authUser.id, user, request);
+                await logUserUpdated(authUser.id, user, request, server?.requestIP(request)?.address);
                 return ok(mapUserBasic(user));
               } catch (err: unknown) {
                 if (isPgUniqueViolation(err)) {
@@ -472,7 +472,7 @@ export const usersModule = new Elysia({ name: "users-module" })
           )
           .patch(
             "/:id/password",
-            async ({ params, body, set, authUser, request }) => {
+            async ({ params, body, set, authUser, request, server }) => {
               const [user] = await db.select().from(users).where(eq(users.id, params.id)).limit(1);
               if (!user) {
                 set.status = 404;
@@ -503,7 +503,7 @@ export const usersModule = new Elysia({ name: "users-module" })
                   targetSubtitle: user.email,
                   by: authUser.id === user.id ? "self" : "admin",
                 },
-                ip: getClientIp(request),
+                ip: getClientIp(request, server?.requestIP(request)?.address),
                 userAgent: request.headers.get("user-agent") ?? undefined,
               });
               return ok({ updated: true });
@@ -516,7 +516,7 @@ export const usersModule = new Elysia({ name: "users-module" })
           )
           .delete(
             "/:id",
-            async ({ params, set, authUser, request }) => {
+            async ({ params, set, authUser, request, server }) => {
               if (authUser.id === params.id) {
                 set.status = 400;
                 return fail("VALIDATION_ERROR", "You cannot deactivate your own account");
@@ -531,14 +531,14 @@ export const usersModule = new Elysia({ name: "users-module" })
                 set.status = 404;
                 return fail("NOT_FOUND", "User not found");
               }
-              await logUserStatusChanged("USER_DEACTIVATED", authUser.id, user, request);
+              await logUserStatusChanged("USER_DEACTIVATED", authUser.id, user, request, server?.requestIP(request)?.address);
               return ok({ id: user.id, isActive: false });
             },
             { params: t.Object({ id: t.String() }), ...systemAdmin },
           )
           .patch(
             "/:id/activate",
-            async ({ params, set, authUser, request }) => {
+            async ({ params, set, authUser, request, server }) => {
               const existing = await userExists(params.id);
               if (!existing) {
                 set.status = 404;
@@ -549,7 +549,7 @@ export const usersModule = new Elysia({ name: "users-module" })
                 set.status = 404;
                 return fail("NOT_FOUND", "User not found");
               }
-              await logUserStatusChanged("USER_ACTIVATED", authUser.id, user, request);
+              await logUserStatusChanged("USER_ACTIVATED", authUser.id, user, request, server?.requestIP(request)?.address);
               return ok({ id: user.id, isActive: true });
             },
             { params: t.Object({ id: t.String() }), ...systemAdmin },

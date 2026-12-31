@@ -197,8 +197,8 @@ export const authModule = new Elysia({ name: "auth-module" })
       )
       .post(
         "/refresh",
-        async ({ body, request, set, accessJwt }) => {
-          const ip = getClientIp(request);
+        async ({ body, request, server, set, accessJwt }) => {
+          const ip = getClientIp(request, server?.requestIP(request)?.address);
           const userAgent = request.headers.get("user-agent") ?? undefined;
 
           let jwtPayload: { sub: string; jti: string };
@@ -308,7 +308,7 @@ export const authModule = new Elysia({ name: "auth-module" })
     r
       .post(
         "/logout",
-        async ({ body, request, authUser, set }) => {
+        async ({ body, request, server, authUser, set }) => {
           const digest = digestRefreshToken(body.refreshToken);
           const [row] = await db
             .select()
@@ -322,7 +322,7 @@ export const authModule = new Elysia({ name: "auth-module" })
 
           await db.update(refreshTokens).set({ revokedAt: new Date() }).where(eq(refreshTokens.id, row.id));
 
-          const ip = getClientIp(request);
+          const ip = getClientIp(request, server?.requestIP(request)?.address);
           const userAgent = request.headers.get("user-agent") ?? undefined;
           await createAuditLog({
             userId: authUser.id,

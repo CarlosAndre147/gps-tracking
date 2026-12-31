@@ -1,4 +1,5 @@
 import { isIP } from "node:net";
+import { getEnv } from "@/config/env";
 
 function normalizeCandidate(value: string): string | null {
   let candidate = value.trim().replace(/^"+|"+$/g, "");
@@ -36,18 +37,21 @@ function normalizeCandidate(value: string): string | null {
 
 /**
  * Resolve best-effort client IP across direct requests, reverse proxies and CDNs.
- * `socketAddress` is used when no proxy header identifies the client.
+ * Any client can send the proxy headers, so they are read only when `TRUST_PROXY` is on.
+ * Otherwise, or when no header identifies the client, `socketAddress` is used.
  * In development, fallback is explicit localhost (`127.0.0.1`) to avoid `unknown` keys.
  */
 export function getClientIp(request: Request, socketAddress?: string): string {
-  const candidates = [
-    request.headers.get("cf-connecting-ip"), // Cloudflare
-    request.headers.get("true-client-ip"), // Akamai / proxies
-    request.headers.get("x-forwarded-for"), // Nginx / LB chain
-    request.headers.get("x-real-ip"), // Nginx
-    request.headers.get("x-client-ip"),
-    socketAddress,
-  ];
+  const proxyHeaders = getEnv().TRUST_PROXY
+    ? [
+        request.headers.get("cf-connecting-ip"), // Cloudflare
+        request.headers.get("true-client-ip"), // Akamai / proxies
+        request.headers.get("x-forwarded-for"), // Nginx / LB chain
+        request.headers.get("x-real-ip"), // Nginx
+        request.headers.get("x-client-ip"),
+      ]
+    : [];
+  const candidates = [...proxyHeaders, socketAddress];
 
   for (const raw of candidates) {
     if (!raw) continue;

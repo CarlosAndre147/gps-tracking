@@ -38,6 +38,8 @@ const envSchema = z
     JWT_SECRET: z.string().min(32, "JWT_SECRET must be at least 32 characters"),
     REFRESH_SECRET: z.string().min(32, "REFRESH_SECRET must be at least 32 characters"),
     ALLOWED_ORIGINS: z.string().min(1),
+    /** Set to `true` only behind a proxy that replaces or removes the client address headers. */
+    TRUST_PROXY: z.enum(["true", "false"]).default("false").transform((value) => value === "true"),
     LOG_LEVEL: z.enum(["fatal", "error", "warn", "info", "debug", "trace"]).default("info"),
     SEED_ADMIN_EMAIL: z.string().email().optional(),
     SEED_ADMIN_PASSWORD: z.string().min(8).optional(),

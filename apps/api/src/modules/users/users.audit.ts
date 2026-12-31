@@ -14,6 +14,7 @@ export async function logUserCreated(
   actorUserId: string,
   user: { id: string; name: string; email: string },
   request: AuditRequest,
+  socketAddress: string | undefined,
   extra?: Record<string, unknown>,
 ) {
   await createAuditLog({
@@ -22,7 +23,7 @@ export async function logUserCreated(
     target: user.id,
     targetType: "User",
     metadata: { ...auditMeta(user), ...(extra ?? {}) },
-    ip: getClientIp(request),
+    ip: getClientIp(request, socketAddress),
     userAgent: request.headers.get("user-agent") ?? undefined,
   });
 }
@@ -31,6 +32,7 @@ export async function logUserUpdated(
   actorUserId: string,
   user: { id: string; name: string; email: string },
   request: AuditRequest,
+  socketAddress: string | undefined,
 ) {
   await createAuditLog({
     userId: actorUserId,
@@ -38,7 +40,7 @@ export async function logUserUpdated(
     target: user.id,
     targetType: "User",
     metadata: auditMeta(user),
-    ip: getClientIp(request),
+    ip: getClientIp(request, socketAddress),
     userAgent: request.headers.get("user-agent") ?? undefined,
   });
 }
@@ -48,6 +50,7 @@ export async function logUserStatusChanged(
   actorUserId: string,
   user: { id: string; name: string; email: string },
   request: AuditRequest,
+  socketAddress: string | undefined,
 ) {
   await createAuditLog({
     userId: actorUserId,
@@ -55,7 +58,7 @@ export async function logUserStatusChanged(
     target: user.id,
     targetType: "User",
     metadata: auditMeta(user),
-    ip: getClientIp(request),
+    ip: getClientIp(request, socketAddress),
     userAgent: request.headers.get("user-agent") ?? undefined,
   });
 }
