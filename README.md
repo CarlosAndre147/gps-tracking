@@ -1,16 +1,38 @@
 # GPS Tracker
 
-Monorepo de rastreamento GPS em tempo real com `pnpm` + Turborepo: API (`Bun` + `Elysia` + `Drizzle`), Web (`React` + `Vite`) e Mobile (`Expo`).
+GPS Tracker shows where a company's people are on a live map. A user signs in on the phone app or in the browser and starts a tracking session. While the session is open their position goes to the API, and the admins of the companies they belong to see the marker move without reloading the page. The interface is in Portuguese.
 
-## Como Rodar
+## What it does
 
-Atalhos:
+There are three roles, and each one opens on a different screen.
 
-- [1) Docker](#1-docker-com-zero-setup)
-- [2) Local (API + Web)](#2-desenvolvimento-local-api--web-nodepnpmbun)
-- [3) Mobile](#3-mobile-expo)
+A regular user has a button that starts and stops tracking, the list of companies that can see their position, and a history of past sessions with start, end and duration. On the phone, tracking continues in the background, so the app only starts a session after location access is set to "always". In the browser it depends on the tab staying open.
 
-### 0) Configurar `.env` (vale para Docker e local)
+A company admin gets the live map with the users of the companies they manage. They can filter by company, search by name, e-mail or phone, and open a marker to see the time and accuracy of the last position or to follow the coordinates into Google Maps, Waze or Apple Maps. A second page lists the same people with their last access and session history.
+
+The system admin manages companies and users in the web app. That covers creating and editing them, linking users to companies, resetting passwords, and activating or deactivating accounts. There is also a dashboard with current counts and an audit log that records logins, failed logins and administrative changes. The web app has no map for this role. The mobile app shows a live map to both kinds of admin, and the system admin sees every active company there.
+
+Positions are saved in Postgres, but no screen draws the route of a past session. I haven't built password recovery either, and the mobile login screen just tells people to contact their company.
+
+## How it is built
+
+The repository is a pnpm workspace run with Turborepo.
+
+`apps/api` runs on Bun with Elysia. It handles authentication, the role checks, the REST routes and the WebSocket, and it keeps the Drizzle schema, migrations and seed in `apps/api/drizzle`. `apps/web` is a React app built with Vite, with Leaflet and OpenStreetMap tiles for the map. `apps/mobile` is an Expo app that uses `expo-location` for background updates and `react-native-maps` for the admin map. Both clients call the API through Eden Treaty, typed by the contract in `apps/api/src/contract.ts`.
+
+A position takes this path from the phone to the browser:
+
+1. A background task on the phone sends each update to `POST /tracking/location`. The web client sends the same data over the WebSocket and falls back to that route when the socket is closed.
+2. The API accepts at most one position per second from each user and ignores the rest.
+3. It writes a row to Postgres when there is no recent position to compare with, when the user has moved more than 10 metres, when more than a minute has passed since the last saved row, or when the accuracy got much worse. In every case the latest position stays in Redis for ten minutes.
+4. It publishes the position on a Redis channel for each company the user belongs to.
+5. The API also subscribes to those channels and forwards each message to the admins connected to `/ws/tracking`. An admin who has just connected first receives a snapshot of the last known positions.
+
+Access tokens last 15 minutes and refresh tokens last seven days. Each refresh token can be used only once. Five failed logins from the same IP block that address for 15 minutes.
+
+## Running it
+
+Copy the environment files first. The values in them are enough to run everything on your own machine, but change the secrets and passwords before using it anywhere else.
 
 ```bash
 cp .env.example .env
@@ -18,159 +40,68 @@ cp apps/web/.env.example apps/web/.env
 cp apps/mobile/.env.example apps/mobile/.env
 ```
 
-### 1) Docker com zero setup
+### With Docker
 
-Pré-requisito único:
-
-- Docker + Docker Compose
-
-Sobre `.env` nesse modo:
-
-- O `docker-compose.yml` lê segredos/credenciais a partir do ambiente (`.env`).
-
-Suba tudo (API + Web + Postgres + Redis):
+This starts Postgres, Redis, the API and the web app. The API container applies the migrations when it starts, so only the seed is left to run.
 
 ```bash
 docker compose up --build -d
-```
-
-Se alguma porta já estiver em uso, você pode sobrescrever:
-
-```bash
-API_PORT=3300 WEB_PORT=5174 docker compose up --build -d
-```
-
-Comandos úteis:
-
-```bash
-# ver logs
-docker compose logs -f
-
-# parar tudo
-docker compose down
-```
-
-Banco de dados no Docker (rodar dentro do container da API):
-
-```bash
-docker compose exec api bun run db:migrate
 docker compose exec api bun run db:seed
 ```
 
-Endpoints locais:
+The web app is at `http://localhost:5173` and the API at `http://localhost:3000`, with a health check at `/health`. With the example `.env`, the API reference is at `/docs` and asks for `SCALAR_USER` and `SCALAR_PASSWORD`.
 
-- API: `http://localhost:3000`
-- Health: `http://localhost:3000/health`
-- Web: `http://localhost:5173`
-
-### 2) Desenvolvimento local (API + Web) (Node/pnpm/Bun)
-
-Pré-requisitos:
-
-- Node.js 20+
-- [pnpm](https://pnpm.io/)
-- [Bun](https://bun.sh/)
-- Docker + Docker Compose
-
-#### 1) Configurar ambiente
-
-Use o passo **0) Configurar `.env`** no topo.
-
-Ajuste no mínimo:
-
-- `JWT_SECRET` e `REFRESH_SECRET` com 32+ caracteres
-- `SCALAR_USER` e `SCALAR_PASSWORD` (obrigatórios fora de `production`)
-- `EXPO_PUBLIC_API_URL` no mobile (emulador Android geralmente usa `http://10.0.2.2:3000`)
-
-Aviso rápido para o mobile (Expo):
-
-- Em dispositivo físico, `localhost` aponta para o próprio celular (não para seu PC).
-- Se quiser testar `localhost` no Android físico via USB, use o IP da sua rede local em `EXPO_PUBLIC_API_URL` (ex.: `http://192.168.x.x:3000`).
-
-#### 2) Subir infraestrutura (Postgres + Redis)
+If those ports are taken, the web build and the allowed origins have to change along with them:
 
 ```bash
-docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d postgres redis
+API_PORT=3300 WEB_PORT=5174 \
+VITE_API_URL=http://localhost:3300 VITE_WS_URL=ws://localhost:3300 \
+ALLOWED_ORIGINS=http://localhost:5174 \
+docker compose up --build -d
 ```
 
-#### 3) Instalar dependências
+Use `docker compose logs -f` to follow the logs and `docker compose down` to stop.
+
+### Without Docker for the apps
+
+You need Node.js 20 or later, pnpm and Bun. Postgres and Redis still come from Docker. Stop the full Docker setup first, because it uses the same ports.
 
 ```bash
+docker compose up -d postgres redis
 pnpm install
-```
-
-#### 4) Banco de dados (migrate + seed)
-
-No modo local, use os scripts do monorepo:
-
-```bash
 pnpm db:migrate
 pnpm db:seed
 ```
 
-Opcional (quando o schema mudar):
+Then start the API and the web app in separate terminals:
 
 ```bash
-pnpm db:generate
-```
-
-#### 5) Rodar aplicações (API + Web)
-
-Escolha **um** dos modos abaixo (não rode Docker e local ao mesmo tempo para API/Web):
-
-- Modo Docker: `docker compose up --build -d` (API + Web + banco + redis).
-- Modo local: use os comandos abaixo para subir apps em modo desenvolvimento.
-
-```bash
-# tudo
-pnpm dev
-
-# individual
 pnpm dev:api
 pnpm dev:web
 ```
 
-Resumo rápido de comandos de banco por modo:
+`pnpm dev` starts both of them together with the Expo server. After changing the schema, `pnpm db:generate` creates the migration.
+
+### Mobile
+
+With the API running, build and install the app once with `pnpm android` or `pnpm ios`. After that, `pnpm dev:mobile` is enough to start the Expo server. That script uses Unix shell syntax, so in a plain Windows terminal run `pnpm --filter @gps-tracker/mobile run dev`.
+
+The app finds the API through `EXPO_PUBLIC_API_URL` in `apps/mobile/.env`. On a physical phone, `localhost` is the phone itself, not your computer, so use your computer's address on the local network, such as `http://192.168.x.x:3000`. The Android emulator reaches the host at `http://10.0.2.2:3000`. For an Android phone connected by USB, this command forwards port 3000 and lets you keep `localhost`:
 
 ```bash
-# local
-pnpm db:migrate
-pnpm db:seed
-pnpm db:generate
-
-# docker full (dentro do container "api")
-docker compose exec api bun run db:migrate
-docker compose exec api bun run db:seed
-
-# gerar migration (somente local/host)
-pnpm db:generate
+pnpm --filter @gps-tracker/mobile run android:usb
 ```
 
-#### 6) Credenciais de seed (para login rápido)
+The app config does not include a Google Maps key, and `react-native-maps` needs one to show the admin map on Android.
 
-Após rodar o seed, você pode usar:
+### Local seed accounts
 
-- Admin do sistema
-  - Email: `SEED_ADMIN_EMAIL` (padrão no `.env.example`: `admin@gps-tracker.local`)
-  - Senha: `SEED_ADMIN_PASSWORD` (padrão no `.env.example`: `ChangeMe123!`)
-- Admin de empresa
-  - Email: `company.admin@example.com`
-  - Senha: `Password123!`
-- Usuário
-  - Email: `alice.user@example.com`
-  - Senha: `Password123!`
+The seed creates sample companies and users for local use. These three cover the roles:
 
-### 3) Mobile (Expo)
+| Role | E-mail | Password |
+| --- | --- | --- |
+| System admin | `admin@gps-tracker.local` | `ChangeMe123!` |
+| Company admin | `company.admin@example.com` | `Password123!` |
+| User | `alice.user@example.com` | `Password123!` |
 
-Rode o mobile em terminal separado do fluxo de API/Web:
-
-```bash
-pnpm dev:mobile
-```
-
-Atalhos úteis:
-
-```bash
-pnpm android
-pnpm ios
-```
+The system admin's login comes from `SEED_ADMIN_EMAIL` and `SEED_ADMIN_PASSWORD` in `.env`. Alice belongs to two of the companies that the company admin manages, so you can start tracking as Alice in one browser and watch the map as the admin in another.
