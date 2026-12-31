@@ -104,8 +104,8 @@ export const authModule = new Elysia({ name: "auth-module" })
       )
       .post(
         "/login",
-        async ({ body, request, set, accessJwt }) => {
-          const ip = getClientIp(request);
+        async ({ body, request, server, set, accessJwt }) => {
+          const ip = getClientIp(request, server?.requestIP(request)?.address);
           const email = body.email.trim().toLowerCase();
           const userAgent = request.headers.get("user-agent") ?? undefined;
           if (await isLoginBlocked(ip)) {
