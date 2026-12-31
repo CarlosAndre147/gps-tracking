@@ -12,6 +12,7 @@ import { userIdsWithActiveTracking } from "@/lib/tracking/tracking-session-batch
 import { snapshotLocationsForCompanies } from "@/lib/tracking/tracking-ingest";
 import { accessJwtPlugin } from "@/plugins/access-jwt.plugin";
 import { authMacroPlugin } from "@/macros/auth.macro";
+import { authenticatedUserRateLimitPlugin } from "@/plugins/rate-limit.plugin";
 import type { Role } from "@/lib/auth/role";
 import { isPgUniqueViolation } from "@/lib/core/pg-errors";
 import {
@@ -44,6 +45,7 @@ const companyAdmin = { auth: true as const, roles: ["COMPANY_ADMIN"] as Role[] }
 export const usersModule = new Elysia({ name: "users-module" })
   .use(accessJwtPlugin())
   .use(authMacroPlugin())
+  .use(authenticatedUserRateLimitPlugin())
   .group("/my-companies", (g) =>
     g
           .get(

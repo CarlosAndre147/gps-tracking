@@ -6,6 +6,7 @@ import { ingestLocationUpdate, snapshotLocationsForCompanies } from "@/lib/track
 import { assertTrackingStartOptionalCompany, paginationMeta, parsePagination } from "@/lib/domain";
 import { accessJwtPlugin } from "@/plugins/access-jwt.plugin";
 import { authMacroPlugin } from "@/macros/auth.macro";
+import { authenticatedUserRateLimitPlugin } from "@/plugins/rate-limit.plugin";
 import { locationBody, startTrackingBody, trackingAuth, trackingHistoryQuery } from "./model";
 import { startTrackingSession, stopTrackingSession } from "./service";
 
@@ -19,6 +20,7 @@ function assertCanUseTracking(authUser: AuthUserPayload): void {
 export const trackingModule = new Elysia({ name: "tracking-module" })
   .use(accessJwtPlugin())
   .use(authMacroPlugin())
+  .use(authenticatedUserRateLimitPlugin())
   .group("/tracking", (g) =>
     g
           .post(
