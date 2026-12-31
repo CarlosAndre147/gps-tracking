@@ -559,7 +559,10 @@ export function TrackingMapPage() {
       <div className="relative flex h-full min-h-0 flex-col gap-3 md:flex-row">
       <div className="relative order-1 min-h-[42vh] flex-1 overflow-hidden rounded-xl border border-layout-border md:order-2 md:min-h-0">
         <MapContainer center={center} zoom={5} className="h-full min-h-0 w-full" scrollWheelZoom>
-          <TileLayer url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
+          <TileLayer
+            attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+            url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+          />
           <MapExtras
             withCoords={withCoords}
             selectedCompanyId={selectedCompanyId}
