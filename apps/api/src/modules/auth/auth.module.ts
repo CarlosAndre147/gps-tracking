@@ -28,11 +28,6 @@ export const authModule = new Elysia({ name: "auth-module" })
       .post(
         "/register",
         async ({ body, set, accessJwt }) => {
-          if (body.role !== "COMPANY_ADMIN" && body.role !== "USER") {
-            set.status = 400;
-            return fail("VALIDATION_ERROR", "Invalid role for registration");
-          }
-
           const cpf = normalizeCpf(body.cpf);
           if (!isValidCpf(cpf)) {
             set.status = 400;
@@ -69,7 +64,7 @@ export const authModule = new Elysia({ name: "auth-module" })
                 cpf,
                 phone: body.phone.trim(),
                 passwordHash,
-                role: body.role,
+                role: "USER",
               })
               .returning();
 

@@ -19,7 +19,7 @@ export function buildContractApp() {
               cpf: t.String(),
               phone: t.String(),
               password: t.String({ minLength: 8 }),
-              role: t.Union([t.Literal("COMPANY_ADMIN"), t.Literal("USER")]),
+              role: t.Literal("USER"),
             }),
           },
         )
