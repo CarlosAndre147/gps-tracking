@@ -85,7 +85,7 @@ const COMPANY_DEFS = [
   },
   {
     name: "Gamma Express S.A.",
-    cnpj: "55443322000016",
+    cnpj: "99555444000150",
     email: "contato@gamma-express.example",
     phone: "5511777770003",
   },
@@ -97,7 +97,7 @@ const COMPANY_DEFS = [
   },
   {
     name: "Epsilon Fleet Services",
-    cnpj: "55443322000288",
+    cnpj: "99444333000177",
     email: "fleet@epsilon-fleet.example",
     phone: "5511555550005",
   },
