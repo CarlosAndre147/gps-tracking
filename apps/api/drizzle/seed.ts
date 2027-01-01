@@ -73,13 +73,13 @@ type Role = "SYSTEM_ADMIN" | "COMPANY_ADMIN" | "USER";
 const COMPANY_DEFS = [
   {
     name: "Acme Transport Co.",
-    cnpj: normalizeCnpj("11.222.333/0001-81"),
+    cnpj: normalizeCnpj("99.888.777/0001-00"),
     email: "contact@acme-transport.example",
     phone: "5511999990001",
   },
   {
     name: "Beta Logistics Ltd.",
-    cnpj: normalizeCnpj("27.865.757/0001-02"),
+    cnpj: normalizeCnpj("99.777.666/0001-18"),
     email: "hello@beta-logistics.example",
     phone: "5511888880002",
   },
@@ -91,7 +91,7 @@ const COMPANY_DEFS = [
   },
   {
     name: "Delta Cargo Brasil",
-    cnpj: "55443322000105",
+    cnpj: "99666555000134",
     email: "ops@delta-cargo.example",
     phone: "5511666660004",
   },
